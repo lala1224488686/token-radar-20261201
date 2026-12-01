@@ -143,6 +143,7 @@ export interface RadarRow {
   risk_band: RiskBand;
   risk_flags: string[];
   base_usd: number;
+  growth_pct: number;
   growth_multiplier: number;
   maturity_multiplier: number;
   breadth_multiplier: number;
@@ -510,6 +511,7 @@ export function radarRow(row: BoardRow): RadarRow {
     risk_band: row.risk_band,
     risk_flags: row.risk_flags,
     base_usd: row.model.base_usd,
+    growth_pct: row.model.growth_pct,
     growth_multiplier: row.model.growth_multiplier,
     maturity_multiplier: row.model.maturity_multiplier,
     breadth_multiplier: row.model.breadth_multiplier,

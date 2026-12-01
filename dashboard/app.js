@@ -74,6 +74,7 @@
     if (state.wl) p.push('wl=1');
     if (state.risk !== 'all') p.push('risk=' + state.risk);
     if (state.sort !== 'implied' || state.dir !== -1) p.push('sort=' + state.sort + ':' + state.dir);
+    if (state.liveSort !== 'mcap' || state.liveDir !== -1) p.push('lsort=' + state.liveSort + ':' + state.liveDir);
     if (state.selected) p.push('detail=' + encodeURIComponent(state.selected));
     var next = p.length ? '#' + p.join('&') : '';
     if (window.location.hash !== next) history.replaceState(null, '', next || window.location.pathname);
@@ -89,6 +90,11 @@
       var sp = h.sort.split(':');
       state.sort = sp[0];
       state.dir = sp[1] === '1' ? 1 : -1;
+    }
+    if (h.lsort !== undefined) {
+      var lp = h.lsort.split(':');
+      if (lp[0] === 'tvl' || lp[0] === 'mcap') state.liveSort = lp[0];
+      state.liveDir = lp[1] === '1' ? 1 : -1;
     }
     if (h.detail !== undefined) state.selected = h.detail;
   }
@@ -199,7 +205,7 @@
   function renderControls() {
     var box = $('controls');
     box.innerHTML = '';
-    var search = el('input', { type: 'search', placeholder: 'Search name or slug…', value: state.q, 'aria-label': 'Search protocols' });
+    var search = el('input', { type: 'search', placeholder: 'Search name, slug, category or chain…', value: state.q, 'aria-label': 'Search protocols' });
     search.addEventListener('input', function () { state.q = search.value; writeHash(); renderTable(); renderCount(); });
     box.appendChild(search);
 
@@ -334,7 +340,7 @@
         onclick: function () {
           if (state.liveSort === key) state.liveDir = -state.liveDir;
           else { state.liveSort = key; state.liveDir = -1; }
-          renderTable();
+          writeHash(); renderTable();
         },
       }),
     ]);
@@ -421,13 +427,19 @@
 
     box.appendChild(el('h3', { text: 'Why this value — the model\u2019s own breakdown' }));
     var dec = el('div', { class: 'decomp' });
+    var capped = row.change_7d != null && (row.change_7d < -50 || row.change_7d > 150);
+    var growthLabel = fmtPct(row.growth_pct) + ' in 7d' + (capped ? ' (capped from ' + fmtPct(row.change_7d) + ')' : '');
     var parts = [
       ['Base: TVL × 0.30', fmtFull(row.base_usd), row.base_usd / MAX_IMPLIED],
-      ['Growth ×' + row.growth_multiplier.toFixed(4), fmtPct(row.change_7d) + ' in 7d', row.growth_multiplier / 1.9],
+      // Growth and breadth bars are ranged like the maturity bar: a growth
+      // multiplier of 0.70 (the floor) fills 0%, 1.90 fills 100%; a breadth
+      // of 1.00 fills 0%, 1.15 fills 100%. Absolute division would leave a
+      // 37% / 87% floor that reads as "some" when the model says "none".
+      ['Growth ×' + row.growth_multiplier.toFixed(4), growthLabel, (row.growth_multiplier - 0.7) / 1.2],
       // Maturity fills the bar by how much of its 0.70–1.00 range is earned,
       // not by its absolute value: a day-old protocol fills ~0%, not 70%.
       ['Maturity ×' + row.maturity_multiplier.toFixed(4), fmtAge(row.age_days) + ' tracked', (row.maturity_multiplier - 0.7) / 0.3],
-      ['Breadth ×' + row.breadth_multiplier.toFixed(4), (row.chains || []).length + ' chains', row.breadth_multiplier / 1.15],
+      ['Breadth ×' + row.breadth_multiplier.toFixed(4), (row.chains || []).length + ' chains', (row.breadth_multiplier - 1.0) / 0.15],
     ];
     parts.forEach(function (p) {
       var r = el('div', { class: 'row' });
@@ -439,7 +451,7 @@
       dec.appendChild(r);
     });
     box.appendChild(dec);
-    box.appendChild(el('div', { class: 'note', text: 'Multiply the four: base × growth × maturity × breadth = ' + fmtFull(row.implied_value_usd) + '. The factors are shown rounded to four decimals, so a hand calculation from the printed figures may differ by a few dollars; the unrounded product is the implied value.' }));
+    box.appendChild(el('div', { class: 'note', text: 'Multiply the four: base × growth × maturity × breadth = ' + fmtFull(row.implied_value_usd) + '. The factors are shown rounded to four decimals, so a hand calculation from the printed figures may differ slightly — the rounding error grows with the implied value, up to tens of thousands of dollars on the largest rows; the unrounded product is the implied value.' }));
 
     box.appendChild(el('h3', { text: 'Risk signals' }));
     var flags = el('div', { class: 'flags' });

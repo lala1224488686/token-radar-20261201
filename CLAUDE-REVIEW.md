@@ -53,3 +53,35 @@ Findings and what was done:
     `window.RADAR` is undefined, the page now shows a warning pointing
     at the `main.ts` run instructions and the README instead of a blank
     board.
+
+## Round 2 — 2026-12-01 ~02:30 UTC — 91/100 ✅ (gate passed)
+
+Sub-scores: functional completeness 28/30, model soundness 28/30,
+dashboard professionalism 22/25, code quality 13/15.
+
+Finding 1 (below-floor rows) confirmed handled correctly — no deduction.
+Remaining defects, all fixed after this round:
+
+1. **(Medium) Note understated the rounding error — FIXED.** The
+   detail-view note said a hand calculation "may differ by a few
+   dollars"; recomputing from the 4-decimal factors diverges by up to
+   $36,325 (veda). The note now says the error "grows with the implied
+   value, up to tens of thousands of dollars on the largest rows".
+2. **(Medium) Growth/breadth bars used absolute normalisation —
+   FIXED.** Growth bar is now `(growth − 0.70) / 1.20` and breadth
+   `(breadth − 1.00) / 0.15`, ranged like the maturity bar, so a floor
+   value fills 0% instead of 37% / 87%.
+3. **(Medium) Raw unclamped change shown next to the clamped
+   multiplier — FIXED.** `radarRow()` now carries `growth_pct` (the
+   clamped value); the detail view shows the clamped percentage and,
+   when capped, appends "(capped from +4448.5%)". A test covers it:
+   `radarRow carries the clamped growth_pct the dashboard displays`
+   (10 tests total, all passing).
+4. **(Low) Search placeholder undersold the scope — FIXED.** Now
+   "Search name, slug, category or chain…".
+5. **(Low) Live sort not persisted in the URL hash — FIXED.**
+   `writeHash()`/`applyHash()` now carry `lsort=<key>:<dir>`; the Live
+   sort header writes the hash on click.
+6. **(Low) No test for the clamped-growth display path — FIXED** as
+   far as a `.mjs` suite can: the new `radarRow` test above pins the
+   exact values the dashboard renders.

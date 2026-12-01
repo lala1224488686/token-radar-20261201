@@ -12,6 +12,7 @@ import {
   impliedValue,
   isPreToken,
   isRankable,
+  radarRow,
   riskOf,
   stepText,
 } from '../lib/model.ts';
@@ -119,4 +120,23 @@ test('buildBoard covers the watchlist with ranks 1..N and passes boardIssue', ()
     [1, 2, 3],
   );
   assert.equal(boardIssue(board, snapshot), null);
+});
+
+test('radarRow carries the clamped growth_pct the dashboard displays', () => {
+  const snapshot = {
+    as_of: '2026-11-14',
+    source: 'test',
+    floor_usd: 50_000_000,
+    protocols: [
+      proto({ slug: 'spike', name: 'Spike', tvl_usd: 100_000_000, change_7d: 4448.4747 }),
+    ],
+    watchlist: ['spike'],
+  };
+  const board = buildBoard(snapshot);
+  assert.equal(board.length, 1);
+  assert.equal(board[0].model.growth_pct, 150);
+  const row = radarRow(board[0]);
+  assert.equal(row.growth_pct, 150); // dashboard shows +150%, not the raw +4448%
+  assert.equal(row.change_7d, 4448.4747); // raw figure kept for the "(capped from …)" note
+  assert.equal(row.growth_multiplier, 1.9);
 });
