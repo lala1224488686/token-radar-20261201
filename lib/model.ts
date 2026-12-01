@@ -3,8 +3,11 @@
 // One sealed DefiLlama snapshot in, one ranked board out. The board ranks
 // every protocol that records no token and is not a wrapped, staked,
 // bridged, versioned or exchange product: the snapshot's 40-protocol
-// watchlist plus every other protocol that meets the same rule, 198 rows
-// in this snapshot. Protocols whose token already trades are kept apart in
+// watchlist plus every other protocol that meets the same rule, 195 rows
+// in this snapshot. The watchlist is a floor, never a ceiling — the
+// competition's rules say so in so many words — so rows below the
+// snapshot's $50,000,000 floor rank on the same rule, not by exception.
+// Protocols whose token already trades are kept apart in
 // a Live view and shown at the market's own value, never ranked.
 //
 // Implied value follows only from the snapshot's own figures, the same
@@ -215,7 +218,9 @@ export function impliedValue(
   const breadthMult = 1 + model.breadth_step * extraChains;
   const base = protocol.tvl_usd * model.base_multiple;
   const implied = Math.max(1, Math.round(base * growthMult * maturityMult * breadthMult));
-  return { implied, base: Math.round(base), growthPct, growthMult, maturityMult, breadthMult, age };
+  // base is stored unrounded: the detail view multiplies the four printed
+  // factors, and the product must round to implied_value_usd.
+  return { implied, base, growthPct, growthMult, maturityMult, breadthMult, age };
 }
 
 /**
@@ -264,9 +269,11 @@ const VERSIONED = /\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/;
 const WRAPPED_CATEGORIES = new Set([
   'Bridge',
   'Canonical Bridge',
+  'Cross Chain Bridge',
   'Liquid Staking',
   'Liquid Restaking',
   'Restaked BTC',
+  'Staking Pool',
   'CEX',
 ]);
 
@@ -285,8 +292,10 @@ export function isPreToken(p: SnapshotProtocol): boolean {
  * Whether a protocol is one the board may rank: pre-token, and not a
  * wrapped, staked or bridged product of a token that already trades, not a
  * versioned pool, not an exchange's own product. The snapshot's watchlist
- * meets this rule by construction; the board applies the same rule to
- * every protocol it adds below (and above) the floor.
+ * meets the house's own version of this rule by construction and always
+ * ranks in full; the early radar holds itself to the stricter list above
+ * (Cross Chain Bridge and Staking Pool included), so it adds no bridging
+ * or staking product the house left out.
  */
 export function isRankable(p: SnapshotProtocol): boolean {
   if (!isPreToken(p)) return false;
@@ -610,9 +619,14 @@ export function boardIssue(board: BoardRow[], snapshot: Snapshot): string | null
   for (const r of board) {
     const steps = r.farm_steps;
     if (steps.length < 3 || steps.length > 12) return `${r.slug} has ${steps.length} farm steps`;
-    for (const s of steps)
+    for (const s of steps) {
       if (s.length < 20 || s.length > 600)
         return `${r.slug} has a farm step of ${s.length} characters`;
+      // stepText truncates an over-long step to 596 characters plus '...':
+      // a truncated step passes the gate but loses content, so the build
+      // refuses it instead of shipping it silently.
+      if (s.endsWith('...')) return `${r.slug} has a farm step truncated by stepText`;
+    }
     if (!Number.isSafeInteger(r.implied_value_usd) || r.implied_value_usd <= 0)
       return `${r.slug} has implied value ${r.implied_value_usd}`;
   }

@@ -105,6 +105,7 @@ thead th button:hover { color: var(--text); }
 tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tbody tr { cursor: pointer; }
 tbody tr:hover { background: #171d29; }
+table.static tbody tr { cursor: default; }
 tbody tr.sel { background: #16233a; box-shadow: inset 3px 0 0 var(--accent); }
 td.n { text-align: right; white-space: nowrap; }
 td.name b { font-weight: 650; }

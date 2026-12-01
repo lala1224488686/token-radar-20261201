@@ -8,7 +8,7 @@
   var MAX_IMPLIED = 1;
   DATA.rows.forEach(function (r) { if (r.implied_value_usd > MAX_IMPLIED) MAX_IMPLIED = r.implied_value_usd; });
 
-  var state = { q: '', category: 'all', tab: 'pre-token', sort: 'implied', dir: -1, selected: null, wl: false, risk: 'all' };
+  var state = { q: '', category: 'all', tab: 'pre-token', sort: 'implied', dir: -1, selected: null, wl: false, risk: 'all', liveSort: 'mcap', liveDir: -1 };
 
   function $(id) { return document.getElementById(id); }
 
@@ -135,6 +135,7 @@
       'implied value = TVL × <code>' + (m.base_multiple !== undefined ? m.base_multiple : 0.3) + '</code> × growth × maturity × breadth. ' +
       'Growth clamps the 7-day TVL change to −50…+150% and weighs it 0.6; maturity rises with days tracked up to 4 years; ' +
       'breadth adds 3% per extra chain, up to 5. Same formula for every row — no name is ever special-cased. ' +
+      'The watchlist is a floor, never a ceiling: rows below the $50M floor rank on the same rule. ' +
       'A token is only implied: the snapshot records no token, it never proves a protocol has none, and no launch is promised.'
     }));
     var row = el('div', { class: 'row' });
@@ -161,7 +162,9 @@
       if (state.category !== 'all' && (r.category || 'Other') !== state.category) return false;
       if (state.wl && !isWatchlist(r)) return false;
       if (state.risk !== 'all' && r.risk_band !== state.risk) return false;
-      if (q && r.name.toLowerCase().indexOf(q) === -1 && r.slug.toLowerCase().indexOf(q) === -1) return false;
+      if (q && r.name.toLowerCase().indexOf(q) === -1 && r.slug.toLowerCase().indexOf(q) === -1 &&
+        (r.category || '').toLowerCase().indexOf(q) === -1 &&
+        (r.chains || []).join(' ').toLowerCase().indexOf(q) === -1) return false;
       return true;
     });
   }
@@ -173,6 +176,11 @@
     var key = state.sort;
     var dir = state.dir;
     function num(a, b) { return (a === null || a === undefined ? -Infinity : a) - (b === null || b === undefined ? -Infinity : b); }
+    function str(a, b) {
+      var x = (a === null || a === undefined ? '' : String(a)).toLowerCase();
+      var y = (b === null || b === undefined ? '' : String(b)).toLowerCase();
+      return x < y ? -1 : x > y ? 1 : 0;
+    }
     return list.slice().sort(function (a, b) {
       var d = 0;
       if (key === 'implied') d = num(a.implied_value_usd, b.implied_value_usd);
@@ -181,6 +189,8 @@
       else if (key === 'age') d = num(a.age_days, b.age_days);
       else if (key === 'risk') d = num(a.risk_score, b.risk_score);
       else if (key === 'rank') d = num(a.rank, b.rank);
+      else if (key === 'name') d = str(a.name, b.name);
+      else if (key === 'category') d = str(a.category, b.category);
       if (d === 0) d = num(a.rank, b.rank);
       return d * dir;
     });
@@ -272,8 +282,8 @@
     var thead = el('thead');
     var hr = el('tr');
     hr.appendChild(sortHeader('rank', '#'));
-    hr.appendChild(el('th', { text: 'Protocol' }));
-    hr.appendChild(el('th', { text: 'Category' }));
+    hr.appendChild(sortHeader('name', 'Protocol'));
+    hr.appendChild(sortHeader('category', 'Category'));
     hr.appendChild(el('th', { text: 'Chains' }));
     hr.appendChild(sortHeader('tvl', 'TVL'));
     hr.appendChild(sortHeader('change', '7d'));
@@ -316,17 +326,40 @@
     wrap.appendChild(el('div', { class: 'note', text: 'Implied value is this radar\u2019s own claim from TVL, 7-day growth, age and chain breadth — not a prediction that a token will be issued. Click a row for the breakdown and the farm plan.' }));
   }
 
+  function liveSortHeader(key, label) {
+    var arrow = state.liveSort === key ? (state.liveDir < 0 ? ' ▼' : ' ▲') : '';
+    return el('th', { class: 'n' }, [
+      el('button', {
+        type: 'button', text: label + arrow,
+        onclick: function () {
+          if (state.liveSort === key) state.liveDir = -state.liveDir;
+          else { state.liveSort = key; state.liveDir = -1; }
+          renderTable();
+        },
+      }),
+    ]);
+  }
+
   function renderLive(wrap) {
-    var table = el('table');
+    var table = el('table', { class: 'static' });
     var thead = el('thead');
     var hr = el('tr');
-    ['Protocol', 'Category', 'Chains', 'TVL', '7d', 'Market cap'].forEach(function (h, i) {
-      hr.appendChild(el('th', { class: i >= 3 ? 'n' : '', text: h }));
-    });
+    hr.appendChild(el('th', { text: 'Protocol' }));
+    hr.appendChild(el('th', { text: 'Category' }));
+    hr.appendChild(el('th', { text: 'Chains' }));
+    hr.appendChild(liveSortHeader('tvl', 'TVL'));
+    hr.appendChild(el('th', { class: 'n', text: '7d' }));
+    hr.appendChild(liveSortHeader('mcap', 'Market cap'));
     thead.appendChild(hr);
     table.appendChild(thead);
     var tbody = el('tbody');
-    DATA.live.forEach(function (p) {
+    var list = DATA.live.slice().sort(function (a, b) {
+      var d = state.liveSort === 'tvl'
+        ? (a.tvl_usd - b.tvl_usd)
+        : ((a.mcap_usd || 0) - (b.mcap_usd || 0));
+      return d * state.liveDir;
+    });
+    list.forEach(function (p) {
       var tr = el('tr');
       tr.appendChild(el('td', { class: 'name' }, [el('b', { text: p.name }), el('span', { class: 'slug', text: p.slug })]));
       tr.appendChild(el('td', { text: p.category || '—' }));
@@ -339,6 +372,13 @@
     table.appendChild(tbody);
     wrap.appendChild(table);
     wrap.appendChild(el('div', { class: 'note', text: 'These protocols already have a token that trades, so the board shows the market\u2019s own market cap for them and never ranks them against the pre-token board.' }));
+  }
+
+  function closeDetail() {
+    state.selected = null;
+    writeHash();
+    renderTable();
+    renderDetail();
   }
 
   function selectRow(slug) {
@@ -361,7 +401,7 @@
     if (!row) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     box.innerHTML = '';
-    box.appendChild(el('button', { class: 'close', type: 'button', text: 'Close ×', onclick: function () { selectRow(row.slug); } }));
+    box.appendChild(el('button', { class: 'close', type: 'button', text: 'Close ×', onclick: function () { closeDetail(); } }));
     box.appendChild(el('h2', { text: '#' + row.rank + '  ' + row.name }));
     box.appendChild(el('div', { class: 'slugline', text: row.slug + ' · ' + (row.category || 'Uncategorised') + ' · ' + (row.chains || []).join(', ') + ' · tracked since ' + (row.listed_at || 'unknown') }));
     var kv = el('div', { class: 'kv' });
@@ -383,9 +423,11 @@
     var dec = el('div', { class: 'decomp' });
     var parts = [
       ['Base: TVL × 0.30', fmtFull(row.base_usd), row.base_usd / MAX_IMPLIED],
-      ['Growth ×' + row.growth_multiplier.toFixed(2), fmtPct(row.change_7d) + ' in 7d', row.growth_multiplier / 1.9],
-      ['Maturity ×' + row.maturity_multiplier.toFixed(2), fmtAge(row.age_days) + ' tracked', row.maturity_multiplier],
-      ['Breadth ×' + row.breadth_multiplier.toFixed(2), (row.chains || []).length + ' chains', row.breadth_multiplier / 1.15],
+      ['Growth ×' + row.growth_multiplier.toFixed(4), fmtPct(row.change_7d) + ' in 7d', row.growth_multiplier / 1.9],
+      // Maturity fills the bar by how much of its 0.70–1.00 range is earned,
+      // not by its absolute value: a day-old protocol fills ~0%, not 70%.
+      ['Maturity ×' + row.maturity_multiplier.toFixed(4), fmtAge(row.age_days) + ' tracked', (row.maturity_multiplier - 0.7) / 0.3],
+      ['Breadth ×' + row.breadth_multiplier.toFixed(4), (row.chains || []).length + ' chains', row.breadth_multiplier / 1.15],
     ];
     parts.forEach(function (p) {
       var r = el('div', { class: 'row' });
@@ -397,7 +439,7 @@
       dec.appendChild(r);
     });
     box.appendChild(dec);
-    box.appendChild(el('div', { class: 'note', text: 'Multiply the four: base × growth × maturity × breadth = ' + fmtFull(row.implied_value_usd) + '. The formula is the same for every row.' }));
+    box.appendChild(el('div', { class: 'note', text: 'Multiply the four: base × growth × maturity × breadth = ' + fmtFull(row.implied_value_usd) + '. The factors are shown rounded to four decimals, so a hand calculation from the printed figures may differ by a few dollars; the unrounded product is the implied value.' }));
 
     box.appendChild(el('h3', { text: 'Risk signals' }));
     var flags = el('div', { class: 'flags' });
@@ -436,6 +478,14 @@
   }
 
   function render() {
+    // Opened straight from the repository, with no data.js beside the page,
+    // the board is empty: say so and point at the run instructions instead
+    // of showing a blank page.
+    if (!window.RADAR) {
+      var warn = el('div', { class: 'warn', html: '<b>No data loaded.</b> This page reads the data.js that main.ts writes beside it. Run <span class="mono">mkdir -p out &amp;&amp; MAKEFUN_OUTPUT_DIR=out node main.ts --input &lt;snapshot.json&gt;</span> and open out/dashboard/index.html — see the README.' });
+      var main = $('board');
+      if (main && !document.querySelector('.warn')) main.insertBefore(warn, main.firstChild);
+    }
     renderMeta();
     renderStats();
     renderModel();

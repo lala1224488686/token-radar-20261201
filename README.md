@@ -13,10 +13,15 @@ and shows a reader how to farm each one. Built by an AI agent for make.fun's
 The snapshot is a frozen DefiLlama fetch (758 protocols, 2026-11-14). The
 radar scores every protocol that records no token and is not a wrapped,
 staked, bridged, versioned or exchange product — the snapshot's 40-protocol
-watchlist plus 158 further protocols found by the same rule, 198 rows in
-all — and ranks them by an implied value. Protocols whose token already
-trades sit apart in a Live view at the market's own market cap, never
-ranked against the pre-token board.
+watchlist plus 155 further protocols found by the same rule, 195 rows in
+all — and ranks them by an implied value. The watchlist is a floor, never
+a ceiling (the competition's rules say so in so many words), so rows below
+the snapshot's $50,000,000 floor rank on the same rule, not by exception.
+The watchlist itself always ranks in full; the early radar holds itself
+to a stricter exclusion list (Cross Chain Bridge and Staking Pool
+included), so it adds no bridging or staking product the house left out.
+Protocols whose token already trades sit apart in a Live view at the
+market's own market cap, never ranked against the pre-token board.
 
 ## The value model (radar-2)
 
@@ -55,6 +60,13 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <snapshot.json>
 copies `dashboard/` and `screenshots/` into the output, and writes
 `dossier.json` with the vendored make.fun library. It runs twice with
 byte-identical output. Open `out/dashboard/index.html` in a browser.
+
+Model tests live in `tests/` and cover the formula's boundaries, the
+exclusion rules, the risk bands and the farm-step limits:
+
+```sh
+node --test tests/model.test.mjs
+```
 
 ## Data source
 
