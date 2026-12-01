@@ -85,3 +85,23 @@ Remaining defects, all fixed after this round:
 6. **(Low) No test for the clamped-growth display path — FIXED** as
    far as a `.mjs` suite can: the new `radarRow` test above pins the
    exact values the dashboard renders.
+
+## Round 3 — 2026-12-01 ~02:45 UTC — 95/100 ✅ (gate passed, final)
+
+Sub-scores: functional completeness 29/30, model soundness 30/30,
+dashboard professionalism 23/25, code quality 13/15.
+
+All six round-2 fixes confirmed in place. Independent recomputation
+from `out/data.js`: 0 mismatches on `implied_value_usd` and on
+`growth_pct` across all 195 rows; rank order correct; 10/10 tests pass.
+Remaining notes (all Low, no further round needed):
+
+1. **Base bar overflow for two rows — FIXED after this round.**
+   `steakhouse-financial` and `sentora-curator` have a base above the
+   top implied value, so scaling the base bar by `MAX_IMPLIED` clamped
+   it to 100%. The bar is now scaled by `MAX_BASE` (the largest base
+   across rows). Display-only; model numbers unchanged. Committed as v4.
+2. `lsort` hash round-trips cleanly — reviewer withdrew it, no bug.
+3. `boardIssue` refuses any farm step ending in `...`, including a
+   hypothetical natural ellipsis — dormant, no current step ends in
+   `...`; left as-is (failing loudly is safer than shipping truncation).

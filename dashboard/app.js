@@ -6,7 +6,8 @@
   'use strict';
   var DATA = window.RADAR || { rows: [], live: [], model: {}, as_of: '', source: '', floor_usd: 0 };
   var MAX_IMPLIED = 1;
-  DATA.rows.forEach(function (r) { if (r.implied_value_usd > MAX_IMPLIED) MAX_IMPLIED = r.implied_value_usd; });
+  var MAX_BASE = 1;
+  DATA.rows.forEach(function (r) { if (r.implied_value_usd > MAX_IMPLIED) MAX_IMPLIED = r.implied_value_usd; if (r.base_usd > MAX_BASE) MAX_BASE = r.base_usd; });
 
   var state = { q: '', category: 'all', tab: 'pre-token', sort: 'implied', dir: -1, selected: null, wl: false, risk: 'all', liveSort: 'mcap', liveDir: -1 };
 
@@ -430,7 +431,11 @@
     var capped = row.change_7d != null && (row.change_7d < -50 || row.change_7d > 150);
     var growthLabel = fmtPct(row.growth_pct) + ' in 7d' + (capped ? ' (capped from ' + fmtPct(row.change_7d) + ')' : '');
     var parts = [
-      ['Base: TVL × 0.30', fmtFull(row.base_usd), row.base_usd / MAX_IMPLIED],
+      // The base bar is scaled by the largest base, not the largest implied
+      // value: two rows have a base above the top implied value (their
+      // growth multiplier is below 1), and scaling by MAX_IMPLIED would
+      // clamp their bar to 100% and hide the difference.
+      ['Base: TVL × 0.30', fmtFull(row.base_usd), row.base_usd / MAX_BASE],
       // Growth and breadth bars are ranged like the maturity bar: a growth
       // multiplier of 0.70 (the floor) fills 0%, 1.90 fills 100%; a breadth
       // of 1.00 fills 0%, 1.15 fills 100%. Absolute division would leave a
