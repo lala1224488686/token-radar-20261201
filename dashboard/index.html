@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#board">Skip to the board</a>
+<header class="top">
+  <div class="brand">
+    <div class="mark">◉</div>
+    <div>
+      <h1>TOKEN RADAR</h1>
+      <p class="sub">Pre-token protocols, ranked by implied value · model radar-2</p>
+    </div>
+  </div>
+  <div class="meta" id="meta"></div>
+</header>
+<main id="board" tabindex="-1">
+  <section class="stats" id="stats" aria-label="Board summary"></section>
+  <section class="model" id="model" aria-label="How the value is modelled"></section>
+  <section class="controls" id="controls" aria-label="Board controls"></section>
+  <section class="tablewrap" id="tablewrap" aria-label="Ranked board"></section>
+  <section class="detail" id="detail" aria-label="Protocol detail" hidden></section>
+  <footer class="foot" id="foot"></footer>
+</main>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
